@@ -97,20 +97,23 @@ const TYPES = {
   name:  {label:'이름',     hint:'홍*동',          head:/(이름|성명|담당자명|고객명|name)/i},
   phone: {label:'전화',     hint:'010-****-5678',  head:/(전화|연락처|휴대|핸드폰|mobile|phone|tel)/i, val:/^0\d{1,2}[- ]?\d{3,4}[- ]?\d{4}$/},
   email: {label:'이메일',   hint:'ho***@mail.com', head:/(이메일|메일|e-?mail)/i, val:/^[^@\s]+@[^@\s]+\.[^@\s]+$/},
-  rrn:   {label:'주민번호', hint:'900101-1******', head:/(주민)/i, val:/^\d{6}-?[1-4]\d{6}$/},
+  rrn:   {label:'주민·외국인번호', hint:'900101-1******', head:/(주민|외국인\s*등록)/i, val:/^\d{6}-?[1-8]\d{6}$/},
   addr:  {label:'주소',     hint:'서울시 강남구 ***', head:/(주소|address|거주지)/i},
   acct:  {label:'계좌·카드', hint:'****-****-1234', head:/(계좌|카드번호|결제카드|account|card)/i, val:/^\d{2,6}(-\d{2,6}){1,4}$/}
 };
 const RE_INLINE = [
+  // 주민·외국인등록번호를 먼저: 901010-5234567 의 010-5234567 이 전화로 잡히지 않게
+  [/\d{6}-[1-8]\d{6}/g, m=>MASK.rrn(m)],
+  // 하이픈 없이 쓴 번호는 앞 6자리가 생년월일일 때만 (주문번호 등과 구분)
+  [/(?<!\d)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]) ?[1-8]\d{6}(?!\d)/g, m=>MASK.rrn(m)],
   [/0\d{1,2}[- ]?\d{3,4}[- ]?\d{4}/g, m=>MASK.phone(m)],
-  [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, m=>MASK.email(m)],
-  [/\d{6}-[1-4]\d{6}/g, m=>MASK.rrn(m)]
+  [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, m=>MASK.email(m)]
 ];
 const MASK = {
   name: v => { v=String(v); if(v.length<=1) return v; if(v.length===2) return v[0]+'*'; return v[0]+'*'.repeat(v.length-2)+v[v.length-1]; },
   phone: v => String(v).replace(/(0\d{1,2})[- ]?(\d{3,4})[- ]?(\d{4})/g, (m,a,b,c)=>a+'-'+'*'.repeat(b.length)+'-'+c),
   email: v => String(v).replace(/^([^@]{1,2})[^@]*(@.*)$/, '$1***$2'),
-  rrn:   v => String(v).replace(/^(\d{6})-?([1-4])\d{6}$/, '$1-$2******'),
+  rrn:   v => String(v).replace(/(\d{6})[- ]?([1-8])\d{6}/g, '$1-$2******'),
   addr:  v => { const p=String(v).split(/\s+/); let k=2; if(/[도]$/.test(p[0])||/^(경남|경북|전남|전북|충남|충북)$/.test(p[0])) k=3; return p.slice(0,k).join(' ')+(p.length>k?' ***':''); },
   acct:  v => { const s=String(v); const d=s.replace(/\D/g,''); return d.length<5? s : s.replace(/\d(?=(?:\D*\d){4})/g,'*'); },
   inline: v => { let s=String(v); for(const [re,f] of RE_INLINE) s=s.replace(re,f); return s; }
@@ -153,7 +156,7 @@ function cycle(i){ const sh=S(); const ks=[null,...Object.keys(TYPES)]; const n=
 function drawKeys(){
   const has=allTypes();
   $('keys').innerHTML=Object.keys(TYPES).map(k=>`<button class="key ${on[k]?'on':''}" data-k="${k}" ${has.has(k)?'':'disabled'}>${TYPES[k].label}<small>${TYPES[k].hint}</small></button>`).join('')
-   + `<button class="key inline ${inlineOn?'on':''}" data-k="inline" ${book.length?'':'disabled'}>글 속 번호<small>메모 안의 전화·이메일·주민번호</small></button>`;
+   + `<button class="key inline ${inlineOn?'on':''}" data-k="inline" ${book.length?'':'disabled'}>글 속 번호<small>메모 안의 전화·이메일·주민·외국인번호</small></button>`;
   $('keys').querySelectorAll('.key').forEach(b=>b.onclick=()=>{ if(b.dataset.k==='inline') inlineOn=!inlineOn; else on[b.dataset.k]=!on[b.dataset.k]; render();});
   const ks=[...has]; const all = book.length && ks.every(k=>on[k]) && inlineOn;
   $('power').innerHTML = all ? '전부<br>보이기' : '전부<br>가리기';
