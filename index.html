@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>마스킹 리모컨</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--cream:#faf6ee;--ink:#2a1a14;--sub:#6e5a4c;--maroon:#5a1530;--deep:#3a0d1e;--gold:#f3dfa6;--line:#e6dccb;--hl:#fff3a6;--ok:#2f7a4a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);color:var(--ink);font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;font-size:15px}
+header{padding:22px 28px 10px}
+h1{margin:0;font-size:26px;color:var(--maroon)}
+header p{margin:6px 0 0;color:var(--sub)}
+.safe{display:inline-block;margin-top:10px;padding:6px 12px;border-radius:999px;background:#e8f3ec;color:var(--ok);font-weight:700;font-size:13px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;padding:14px 28px 40px;align-items:start}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px}
+.drop{display:block;border:2px dashed #cdb9a0;border-radius:14px;padding:22px;text-align:center;color:var(--sub);cursor:pointer}
+.drop.on{background:var(--hl)}
+.drop b{color:var(--ink)}
+textarea{width:100%;min-height:70px;margin-top:10px;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.pill{padding:8px 16px;border-radius:999px;border:1px solid var(--maroon);background:#fff;color:var(--maroon);font-weight:700;cursor:pointer;font:inherit;font-weight:700}
+.pill.fill{background:var(--maroon);color:#fff}
+.tablewrap{margin-top:14px;max-height:62vh;overflow:auto;border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:7px 10px;border-bottom:1px solid #f0e8da;white-space:nowrap;text-align:left}
+th{position:sticky;top:0;background:#f6efe2;z-index:1}
+th .tag{display:block;font-size:11px;font-weight:700;color:var(--maroon)}
+td.m{background:#fff9d6}
+.empty{padding:40px;text-align:center;color:var(--sub)}
+/* 리모컨 */
+.remote{position:sticky;top:16px;background:linear-gradient(180deg,#4a1226,#2a0915);color:#fff;border-radius:34px;padding:22px 18px 26px;box-shadow:0 14px 30px rgba(58,13,30,.35)}
+.remote .brand{text-align:center;font-weight:800;letter-spacing:.08em;color:var(--gold);font-size:13px}
+.screen{margin:12px 0 16px;background:#11040a;border-radius:12px;padding:10px 12px;font-size:12px;color:#c9f5d3;min-height:44px;font-family:ui-monospace,Menlo,Consolas,monospace}
+.power{display:block;margin:0 auto 16px;width:84px;height:84px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#ffd86b,#e0a100);color:#3a0d1e;font-weight:900;font-size:15px;cursor:pointer;box-shadow:0 5px 0 #8a6200}
+.power:active{transform:translateY(3px);box-shadow:0 2px 0 #8a6200}
+.power.off{background:radial-gradient(circle at 35% 30%,#ddd,#999);box-shadow:0 5px 0 #555}
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.key{border:0;border-radius:14px;padding:12px 6px;background:#5c1a33;color:#fff;font:inherit;font-weight:700;font-size:13px;cursor:pointer;box-shadow:0 3px 0 #1d0610;text-align:center}
+.key small{display:block;font-weight:500;opacity:.75;font-size:11px;margin-top:2px}
+.key.on{background:var(--gold);color:var(--deep)}
+.key:disabled{opacity:.35;cursor:default}
+.peek{margin-top:14px;width:100%;border:1px solid #a7738a;background:transparent;color:#fff;border-radius:14px;padding:10px;font:inherit;font-weight:700;cursor:pointer}
+.out{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
+.out button{border:0;border-radius:12px;padding:10px 4px;background:#fff;color:var(--deep);font:inherit;font-weight:800;font-size:12px;cursor:pointer}
+.note{margin-top:14px;font-size:12px;color:#d8b9c4;line-height:1.5}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+.tab{padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:#fff;cursor:pointer;font:inherit;font-size:13px}
+.tab.on{background:var(--maroon);color:#fff;border-color:var(--maroon)}
+.fileinfo{margin-top:12px;padding:10px 14px;border-radius:12px;background:#f6efe2;font-size:13px;color:var(--sub);display:none}
+.fileinfo b{color:var(--ink)}
+.make{margin-top:14px;width:100%;border:0;border-radius:16px;padding:14px;background:var(--gold);color:var(--deep);font:inherit;font-weight:900;font-size:15px;cursor:pointer;box-shadow:0 4px 0 #8a6200}
+.make:active{transform:translateY(2px);box-shadow:0 2px 0 #8a6200}
+.inline{grid-column:1/-1}
+@media(max-width:860px){main{grid-template-columns:1fr}.remote{position:static}}
+</style>
+</head>
+<body>
+<header>
+  <h1>마스킹 리모컨</h1>
+  <p>엑셀·시트의 개인정보를 버튼 하나로 가리고, 가린 표만 내보냅니다.</p>
+  <span class="safe">🔒 파일은 이 컴퓨터 브라우저 안에서만 처리 · 어디에도 보내지 않음</span>
+</header>
+<main>
+  <section class="card">
+    <label class="drop" id="drop"><b>엑셀(.xlsx) · CSV 파일을 여기에 끌어다 놓기</b><br>또는 눌러서 고르기
+      <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden></label>
+    <textarea id="paste" placeholder="또는 엑셀·구글 시트에서 표를 복사(Ctrl+C)해서 여기에 붙여 넣기(Ctrl+V)"></textarea>
+    <div class="row">
+      <button class="pill" id="sample">가상 예시 데이터로 해 보기</button>
+      <button class="pill" id="clear">비우기</button>
+    </div>
+    <div class="fileinfo" id="fileinfo"></div>
+    <div class="tabs" id="tabs"></div>
+    <div class="tablewrap" id="wrap"><div class="empty">표를 넣으면 여기에 보입니다.</div></div>
+  </section>
+
+  <aside class="remote" aria-label="마스킹 리모컨">
+    <div class="brand">MASKING REMOTE</div>
+    <div class="screen" id="screen">대기 중 — 표를 넣어 주세요</div>
+    <button class="power" id="power">전부<br>가리기</button>
+    <div class="keys" id="keys"></div>
+    <button class="peek" id="peek">👁 누르는 동안 원본 보기</button>
+    <button class="make" id="make">💾 마스킹 파일 만들기</button>
+    <div class="out">
+      <button id="copy">표 복사</button>
+      <button id="csv">CSV</button>
+      <button id="xlsx">엑셀</button>
+    </div>
+    <div class="note">원본 파일은 열어서 읽기만 하고 절대 고치지 않습니다. "마스킹 파일 만들기"는 <b>원본이름_마스킹_날짜</b>로 새 파일을 만들고, 시트가 여러 개면 모두 가립니다. 못 찾은 열은 표 머리글을 눌러 종류를 바꿀 수 있어요.</div>
+  </aside>
+</main>
+
+<script>
+const TYPES = {
+  name:  {label:'이름',     hint:'홍*동',          head:/(이름|성명|담당자명|고객명|name)/i},
+  phone: {label:'전화',     hint:'010-****-5678',  head:/(전화|연락처|휴대|핸드폰|mobile|phone|tel)/i, val:/^0\d{1,2}[- ]?\d{3,4}[- ]?\d{4}$/},
+  email: {label:'이메일',   hint:'ho***@mail.com', head:/(이메일|메일|e-?mail)/i, val:/^[^@\s]+@[^@\s]+\.[^@\s]+$/},
+  rrn:   {label:'주민번호', hint:'900101-1******', head:/(주민)/i, val:/^\d{6}-?[1-4]\d{6}$/},
+  addr:  {label:'주소',     hint:'서울시 강남구 ***', head:/(주소|address|거주지)/i},
+  acct:  {label:'계좌·카드', hint:'****-****-1234', head:/(계좌|카드번호|결제카드|account|card)/i, val:/^\d{2,6}(-\d{2,6}){1,4}$/}
+};
+const RE_INLINE = [
+  [/0\d{1,2}[- ]?\d{3,4}[- ]?\d{4}/g, m=>MASK.phone(m)],
+  [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, m=>MASK.email(m)],
+  [/\d{6}-[1-4]\d{6}/g, m=>MASK.rrn(m)]
+];
+const MASK = {
+  name: v => { v=String(v); if(v.length<=1) return v; if(v.length===2) return v[0]+'*'; return v[0]+'*'.repeat(v.length-2)+v[v.length-1]; },
+  phone: v => String(v).replace(/(0\d{1,2})[- ]?(\d{3,4})[- ]?(\d{4})/g, (m,a,b,c)=>a+'-'+'*'.repeat(b.length)+'-'+c),
+  email: v => String(v).replace(/^([^@]{1,2})[^@]*(@.*)$/, '$1***$2'),
+  rrn:   v => String(v).replace(/^(\d{6})-?([1-4])\d{6}$/, '$1-$2******'),
+  addr:  v => { const p=String(v).split(/\s+/); let k=2; if(/[도]$/.test(p[0])||/^(경남|경북|전남|전북|충남|충북)$/.test(p[0])) k=3; return p.slice(0,k).join(' ')+(p.length>k?' ***':''); },
+  acct:  v => { const s=String(v); const d=s.replace(/\D/g,''); return d.length<5? s : s.replace(/\d(?=(?:\D*\d){4})/g,'*'); },
+  inline: v => { let s=String(v); for(const [re,f] of RE_INLINE) s=s.replace(re,f); return s; }
+};
+let book=[], cur=0, on={}, inlineOn=false, peeking=false, srcName='', srcKind='';
+const $=id=>document.getElementById(id);
+const S=()=>book[cur];
+
+function detect(sh){
+  sh.colType = sh.head.map((h,i)=>{
+    for(const k in TYPES){ if(TYPES[k].head.test(h)) return k; }
+    const vals = sh.rows.map(r=>String(r[i]??'').trim()).filter(Boolean).slice(0,30);
+    if(vals.length && vals.filter(v=>/^\d{4}[-./]\d{1,2}[-./]\d{1,2}$/.test(v)).length/vals.length>=.7) return null;
+    for(const k in TYPES){ const re=TYPES[k].val; if(re && vals.length && vals.filter(v=>re.test(v)).length/vals.length>=.7) return k; }
+    return null;
+  });
+}
+function allTypes(){ const s=new Set(); book.forEach(b=>b.colType.forEach(t=>t&&s.add(t))); return s; }
+function mval(sh,i,v){
+  if(v===''||v==null) return v??'';
+  const t=sh.colType[i];
+  if(t) return on[t]? MASK[t](v) : v;
+  return (inlineOn && typeof v==='string') ? MASK.inline(v) : v;
+}
+function isMasked(sh,i,v){ const t=sh.colType[i]; return t? !!on[t] : (inlineOn && typeof v==='string' && MASK.inline(v)!==v); }
+function render(){
+  const sh=S();
+  if(!sh){ $('wrap').innerHTML='<div class="empty">표를 넣으면 여기에 보입니다.</div>'; $('tabs').innerHTML=''; $('fileinfo').style.display='none'; drawKeys(); status(); return; }
+  $('tabs').innerHTML = book.length>1 ? book.map((b,i)=>`<button class="tab ${i===cur?'on':''}" data-i="${i}">${esc(b.name)} · ${b.rows.length}행</button>`).join('') : '';
+  $('tabs').querySelectorAll('.tab').forEach(t=>t.onclick=()=>{cur=+t.dataset.i;render();});
+  let h='<table><thead><tr>'+sh.head.map((x,i)=>`<th data-i="${i}" title="눌러서 종류 바꾸기" style="cursor:pointer">${esc(x)}<span class="tag">${sh.colType[i]?TYPES[sh.colType[i]].label:'—'}</span></th>`).join('')+'</tr></thead><tbody>';
+  for(const r of sh.rows.slice(0,300)) h+='<tr>'+sh.head.map((_,i)=>{const v=r[i]??'';const m=!peeking&&isMasked(sh,i,v);return `<td class="${m?'m':''}">${esc(peeking?v:mval(sh,i,v))}</td>`}).join('')+'</tr>';
+  h+='</tbody></table>';
+  if(sh.rows.length>300) h+=`<div class="empty">미리보기는 300행까지 · 저장하면 ${sh.rows.length}행 모두 가립니다</div>`;
+  $('wrap').innerHTML=h;
+  $('wrap').querySelectorAll('th').forEach(th=>th.onclick=()=>cycle(+th.dataset.i));
+  drawKeys(); status();
+}
+function cycle(i){ const sh=S(); const ks=[null,...Object.keys(TYPES)]; const n=ks[(ks.indexOf(sh.colType[i])+1)%ks.length]; sh.colType[i]=n; if(n&&!(n in on)) on[n]=true; render(); }
+function drawKeys(){
+  const has=allTypes();
+  $('keys').innerHTML=Object.keys(TYPES).map(k=>`<button class="key ${on[k]?'on':''}" data-k="${k}" ${has.has(k)?'':'disabled'}>${TYPES[k].label}<small>${TYPES[k].hint}</small></button>`).join('')
+   + `<button class="key inline ${inlineOn?'on':''}" data-k="inline" ${book.length?'':'disabled'}>글 속 번호<small>메모 안의 전화·이메일·주민번호</small></button>`;
+  $('keys').querySelectorAll('.key').forEach(b=>b.onclick=()=>{ if(b.dataset.k==='inline') inlineOn=!inlineOn; else on[b.dataset.k]=!on[b.dataset.k]; render();});
+  const ks=[...has]; const all = book.length && ks.every(k=>on[k]) && inlineOn;
+  $('power').innerHTML = all ? '전부<br>보이기' : '전부<br>가리기';
+  $('power').classList.toggle('off', !!all);
+}
+function status(){
+  if(!book.length){ $('screen').textContent='대기 중 — 표를 넣어 주세요'; return; }
+  const rows=book.reduce((a,b)=>a+b.rows.length,0), found=book.reduce((a,b)=>a+b.colType.filter(Boolean).length,0);
+  const cnt=Object.values(on).filter(Boolean).length+(inlineOn?1:0);
+  $('screen').textContent=`시트 ${book.length}개 · ${rows}행 · 개인정보 열 ${found}개 · 가리는 중 ${cnt}종${peeking?' · 원본 보는 중':''}`;
+}
+function esc(s){return String(s??'').replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));}
+function mkSheet(name,aoa){
+  aoa=aoa.filter(r=>r.some(c=>String(c??'').trim()!==''));
+  if(!aoa.length) return null;
+  const w=Math.max(...aoa.map(r=>r.length));
+  const sh={name, head:Array.from({length:w},(_,i)=>String(aoa[0][i]??'')), rows:aoa.slice(1)}; detect(sh); return sh;
+}
+function loadBook(sheets,name,kind){
+  book=sheets.filter(Boolean); cur=0; on={}; inlineOn=false; srcName=name||'붙여넣은표'; srcKind=kind||'paste';
+  allTypes().forEach(t=>on[t]=false);
+  const fi=$('fileinfo');
+  if(book.length){ fi.style.display='block'; fi.innerHTML = srcKind==='paste' ? '붙여 넣은 표를 쓰는 중 · 원본 시트는 그대로입니다' : `원본 <b>${esc(srcName)}</b> — 읽기만 했고 고치지 않았습니다 · 저장하면 <b>${esc(outBase())}</b> 새 파일이 생깁니다`; }
+  render();
+}
+function baseName(){ return srcName.replace(/\.(xlsx|xls|csv)$/i,''); }
+function stamp(){const d=new Date();return String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');}
+function outBase(){ return baseName()+'_마스킹_'+stamp()+(srcKind==='csv'?'.csv':'.xlsx'); }
+function maskedAoa(sh){ return [sh.head, ...sh.rows.map(r=>sh.head.map((_,i)=>mval(sh,i,r[i]??'')))]; }
+
+$('file').onchange=e=>readFile(e.target.files[0]);
+const dz=$('drop');
+['dragover','dragenter'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('on')}));
+['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('on')}));
+dz.addEventListener('drop',e=>readFile(e.dataTransfer.files[0]));
+function readFile(f){
+  if(!f) return;
+  const r=new FileReader();
+  if(/\.csv$/i.test(f.name)){ r.onload=()=>loadBook([mkSheet('CSV',parseDelim(r.result.replace(/^\ufeff/,''), ','))], f.name, 'csv'); r.readAsText(f,'utf-8'); return; }
+  if(!window.XLSX){ alert('엑셀 파일을 읽으려면 인터넷 연결이 필요해요. CSV로 저장하거나 표를 복사해 붙여 넣어 주세요.'); return; }
+  r.onload=()=>{ const wb=XLSX.read(r.result,{type:'array'}); loadBook(wb.SheetNames.map(n=>mkSheet(n, XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:''}))), f.name, 'xlsx'); };
+  r.readAsArrayBuffer(f);
+}
+function parseDelim(t,d){
+  const out=[];let row=[],c2='',q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){ if(c==='"'){ if(t[i+1]==='"'){c2+='"';i++;} else q=false; } else c2+=c; }
+    else if(c==='"') q=true; else if(c===d){row.push(c2);c2='';} else if(c==='\n'){row.push(c2.replace(/\r$/,''));out.push(row);row=[];c2='';} else c2+=c; }
+  if(c2!==''||row.length){row.push(c2.replace(/\r$/,''));out.push(row);}
+  return out;
+}
+$('paste').addEventListener('input',()=>{ const t=$('paste').value; if(t.trim()) loadBook([mkSheet('붙여넣기',parseDelim(t, t.includes('\t')?'\t':','))]); });
+$('sample').onclick=()=>{ $('paste').value=''; loadBook([mkSheet('예시',[
+  ['번호','고객명','연락처','이메일','주민번호','주소','계좌번호','구매 제품','상담 메모'],
+  ['1','홍길동','010-1234-5678','hong@example.com','900101-1234567','서울시 강남구 테헤란로 123','110-234-567890','가습기','다른 번호 010-9999-8888로도 연락'],
+  ['2','김영희','010-9876-5432','younghee.kim@example.com','920315-2345678','부산시 해운대구 센텀로 45','356-1234-5678-91','공기청정기',''],
+  ['3','이철수','01055556666','cs.lee@example.co.kr','850707-1456789','대전시 유성구 대학로 99','1002-345-678901','제습기','메일 cs2@example.com 으로 영수증'],
+  ['4','박민','010-2222-3333','min.park@example.com','010203-3567890','경기도 성남시 분당구 판교로 7','3333-01-2345678','선풍기','문 앞에 두기'],
+  ['5','남궁지은','010-4444-7777','jieun@example.com','951212-2678901','인천시 연수구 송도과학로 32','620-123456-789','전기히터','']
+])],'예시데이터','paste'); };
+$('clear').onclick=()=>{ book=[];on={};inlineOn=false;$('paste').value='';$('file').value='';render(); };
+$('power').onclick=()=>{ if(!book.length) return; const ks=[...allTypes()]; const all=ks.every(k=>on[k])&&inlineOn; ks.forEach(k=>on[k]=!all); inlineOn=!all; render(); };
+const pk=$('peek');
+const peekOn=e=>{e.preventDefault();if(!book.length)return;peeking=true;render();};
+const peekOff=()=>{if(peeking){peeking=false;render();}};
+pk.addEventListener('pointerdown',peekOn); ['pointerup','pointerleave','pointercancel'].forEach(ev=>pk.addEventListener(ev,peekOff));
+function need(){ if(!book.length){ alert('먼저 표를 넣어 주세요.'); return true; } return false; }
+function csvText(aoa){ return '\ufeff'+aoa.map(r=>r.map(v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}).join(',')).join('\r\n'); }
+function dl(blob,name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); }
+function saveXlsx(name){ if(!window.XLSX){alert('엑셀 저장은 인터넷 연결이 필요해요. CSV로 받아 주세요.');return false;} const wb=XLSX.utils.book_new(); book.forEach(sh=>XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(maskedAoa(sh)), sh.name.slice(0,31))); XLSX.writeFile(wb,name); return true; }
+$('make').onclick=()=>{ if(need())return;
+  const name=outBase();
+  if(srcKind==='csv'||!window.XLSX){ dl(new Blob([csvText(maskedAoa(S()))],{type:'text/csv'}), name.replace(/\.xlsx$/,'.csv')); }
+  else saveXlsx(name);
+  $('screen').textContent=`새 파일 ${name} 저장 · 원본은 그대로`; };
+$('copy').onclick=async()=>{ if(need())return; const t=maskedAoa(S()).map(r=>r.join('\t')).join('\n'); try{await navigator.clipboard.writeText(t); $('screen').textContent='가린 표를 복사했어요 — 시트에 Ctrl+V';}catch(e){alert('복사가 막혔어요. CSV로 내려받아 주세요.');} };
+$('csv').onclick=()=>{ if(need())return; dl(new Blob([csvText(maskedAoa(S()))],{type:'text/csv'}), baseName()+'_'+S().name+'_마스킹_'+stamp()+'.csv'); };
+$('xlsx').onclick=()=>{ if(need())return; saveXlsx(baseName()+'_마스킹_'+stamp()+'.xlsx'); };
+render();
+</script>
+</body>
+</html>
